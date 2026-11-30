@@ -3,55 +3,44 @@ from entities.entity import Entity
 
 
 class MinimaxAgent(Entity):
-    """
-    Agente perseguidor para el Nivel 2: Búsqueda adversarial.
-    Implementa Minimax con poda alfa-beta y profundidad limitada (4 movimientos individuales).
-    """
 
+    # Inicializa la posición del agente y el límite de movimientos simulados hacia el futuro
     def __init__(self, x, y, max_depth=4):
         super().__init__(x, y)
         self.max_depth = max_depth
 
+    # Calcula la distancia Manhattan entre dos coordenadas (x, y)
     def heuristic(self, pos1, pos2):
-        """Distancia Manhattan entre dos coordenadas (x, y)."""
         return abs(pos1[0] - pos2[0]) + abs(pos1[1] - pos2[1])
 
+    # Verifica si la simulación llegó a un estado terminal (captura o escape)
     def test_terminal(self, estado):
-        
-        # Determina si el estado es terminal:
-      
         return (
             estado["agente"] == estado["jugador"]
             or estado["jugador"] == estado["salida"]
         )
 
+    # Evalúa el puntaje del tablero desde la perspectiva de MAX (utilidad terminal o heurística)
     def eval_estado(self, estado, profundidad):
-        """
-        Función de utilidad y evaluación heurística desde la perspectiva de MAX (agente).
-        - Captura: +1000 (+ profundidad para premiar capturas más rápidas).
-        - Escape: -1000 (- profundidad para penalizar escapes más rápidos).
-        - No terminal: minimiza distancia al jugador y maximiza distancia del jugador a la salida.
-        """
         agente = estado["agente"]
         jugador = estado["jugador"]
         salida = estado["salida"]
 
+        # Captura: Premia atrapar al jugador lo antes posible y mayor profundidad restante
         if agente == jugador:
-            return 1000 + profundidad
+            return 100 + profundidad
+        # Escape: Penaliza más fuerte si el jugador llega rápido a la salida
         if jugador == salida:
-            return -1000 - profundidad
+            return -100 - profundidad
 
         dist_agente_jugador = self.heuristic(agente, jugador)
         dist_jugador_salida = self.heuristic(jugador, salida)
 
+        # Priorizar acercarse al jugador (peso de -2) mientras se intenta mantenerlo lejos de la salida (+1)
         return (-2 * dist_agente_jugador) + dist_jugador_salida
 
+    # Genera los pares (acción, nuevo_estado) válidos para el jugador en turno y alterna el turno
     def sucesores(self, estado, grid_parser):
-        """
-        Genera los pares (accion, nuevo_estado) para el jugador en turno.
-        - turno == 'MAX': mueve el agente perseguidor.
-        - turno == 'MIN': mueve el jugador humano.
-        """
         if self.test_terminal(estado):
             return []
 
@@ -81,13 +70,14 @@ class MinimaxAgent(Entity):
 
         return lista
 
+    # Turno de MAX: busca el puntaje más alto y aplica poda beta si v >= beta
     def max_valor_ab(self, estado, alfa, beta, profundidad, grid_parser):
         if self.test_terminal(estado) or profundidad == 0:
             return self.eval_estado(estado, profundidad)
 
         v = -float("inf")
 
-        for accion, s in self.sucesores(estado, grid_parser):
+        for _ , s in self.sucesores(estado, grid_parser):
             v = max(v, self.min_valor_ab(s, alfa, beta, profundidad - 1, grid_parser))
 
             if v >= beta:
@@ -97,13 +87,14 @@ class MinimaxAgent(Entity):
 
         return v
 
+    # Turno de MIN: simula la mejor respuesta del jugador y aplica poda alfa si v <= alfa
     def min_valor_ab(self, estado, alfa, beta, profundidad, grid_parser):
         if self.test_terminal(estado) or profundidad == 0:
             return self.eval_estado(estado, profundidad)
 
         v = float("inf")
 
-        for accion, s in self.sucesores(estado, grid_parser):
+        for _ , s in self.sucesores(estado, grid_parser):
             v = min(v, self.max_valor_ab(s, alfa, beta, profundidad - 1, grid_parser))
 
             if v <= alfa:
@@ -113,11 +104,9 @@ class MinimaxAgent(Entity):
 
         return v
 
+    # Evalúa las jugadas iniciales desde la raíz y retorna la coordenada óptima para MAX
     def decision_alfa_beta(self, estado, grid_parser):
-        """
-        Selecciona la mejor acción para MAX explorando hasta self.max_depth
-        movimientos individuales (el primer movimiento cuenta como 1).
-        """
+
         mejor_valor = -float("inf")
         mejor_accion = estado["agente"]
 
@@ -135,11 +124,9 @@ class MinimaxAgent(Entity):
 
         return mejor_accion
 
+    # Arma el estado actual del tablero, calcula la decisión óptima y mueve al agente una casilla
     def take_turn(self, player_pos, grid_parser, exit_pos=None):
-        """
-        Ejecuta el turno del agente calculando el mejor movimiento con poda alfa-beta
-        y avanzando una sola celda.
-        """
+  
         if exit_pos is None:
             # Toma la salida desde grid_parser si existe; si no, usa la esquina superior derecha (9, 0)
             exit_pos = getattr(grid_parser, "exit_pos", (9, 0))
